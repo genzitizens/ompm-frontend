@@ -1,16 +1,31 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Swipeable } from 'react-native-gesture-handler';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 import { BillEntry } from '../types/bill';
 import { formatDateTime } from '../utils/date';
-import { loadBills } from '../utils/storage';
+import { loadBills, saveBills } from '../utils/storage';
 
 function TransactionHistoryScreen() {
   const safeAreaInsets = useSafeAreaInsets();
   const [bills, setBills] = useState<BillEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [expandedBills, setExpandedBills] = useState<Set<string>>(() => new Set());
+  const compactRowHeight = 88;
+
+  const toggleExpanded = useCallback((billId: string) => {
+    setExpandedBills(prev => {
+      const next = new Set(prev);
+      if (next.has(billId)) {
+        next.delete(billId);
+      } else {
+        next.add(billId);
+      }
+      return next;
+    });
+  }, []);
 
   const hydrateBills = useCallback(async () => {
     try {
@@ -21,6 +36,30 @@ function TransactionHistoryScreen() {
       setError('Unable to load saved bills.');
     }
   }, []);
+
+  const confirmDeleteBill = useCallback((bill: BillEntry) => {
+    Alert.alert(
+      'Delete bill?',
+      `Delete "${bill.title}" from your history?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            const updatedBills = bills.filter(item => item.id !== bill.id);
+            setBills(updatedBills);
+            try {
+              await saveBills(updatedBills);
+              setError(null);
+            } catch {
+              setError('Unable to update saved bills.');
+            }
+          },
+        },
+      ],
+    );
+  }, [bills]);
 
   useFocusEffect(
     useCallback(() => {
@@ -45,30 +84,72 @@ function TransactionHistoryScreen() {
               Your saved bills will appear here once you add one.
             </Text>
           ) : (
-            bills.map(bill => (
-              <View key={bill.id} style={styles.billCard}>
-                <View style={styles.billHeader}>
-                  <View>
-                    <Text style={styles.billTitle}>{bill.title}</Text>
-                    <Text style={styles.billDate}>
-                      {formatDateTime(bill.createdAt)}
+            bills.map(bill => {
+              const isExpanded = expandedBills.has(bill.id);
+              return (
+              <Swipeable
+                key={bill.id}
+                renderRightActions={() => (
+                  <View style={[styles.deleteActionWrap, { height: compactRowHeight }]}>
+                    <Pressable
+                      style={styles.deleteAction}
+                      onPress={() => confirmDeleteBill(bill)}
+                    >
+                      <Text style={styles.deleteActionText}>Delete</Text>
+                    </Pressable>
+                  </View>
+                )}
+                rightThreshold={48}
+                friction={2}
+                onSwipeableWillOpen={() => {
+                  setExpandedBills(prev => {
+                    if (!prev.has(bill.id)) {
+                      return prev;
+                    }
+                    const next = new Set(prev);
+                    next.delete(bill.id);
+                    return next;
+                  });
+                }}
+              >
+                <Pressable
+                  style={[
+                    styles.billCard,
+                    !isExpanded ? { minHeight: compactRowHeight } : null,
+                    isExpanded ? styles.billCardExpanded : null,
+                  ]}
+                  onPress={() => toggleExpanded(bill.id)}
+                >
+                  <View style={styles.billHeader}>
+                    <View>
+                      <Text style={styles.billTitle}>{bill.title}</Text>
+                      <Text style={styles.billDate}>
+                        {formatDateTime(bill.createdAt)}
+                      </Text>
+                    </View>
+                    <Text style={styles.billAmount}>
+                      ${bill.amount.toFixed(2)}
                     </Text>
                   </View>
-                  <Text style={styles.billAmount}>
-                    ${bill.amount.toFixed(2)}
-                  </Text>
-                </View>
-                <Text style={styles.photoNote}>{bill.photoNote}</Text>
-                {bill.people.map(person => (
-                  <View key={person.id} style={styles.billPersonRow}>
-                    <Text style={styles.personName}>{person.name}</Text>
-                    <Text style={styles.personShare}>
-                      ${person.share.toFixed(2)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ))
+                  {isExpanded ? (
+                    <>
+                      <Text style={styles.photoNote}>{bill.photoNote}</Text>
+                      {bill.people.map(person => (
+                        <View key={person.id} style={styles.billPersonRow}>
+                          <Text style={styles.personName}>{person.name}</Text>
+                          <Text style={styles.personShare}>
+                            ${person.share.toFixed(2)}
+                          </Text>
+                        </View>
+                      ))}
+                    </>
+                  ) : (
+                    <Text style={styles.compactHint}>Tap to expand details</Text>
+                  )}
+                </Pressable>
+              </Swipeable>
+            );
+          })
           )}
         </View>
       </ScrollView>
@@ -128,6 +209,9 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
   },
+  billCardExpanded: {
+    paddingBottom: 18,
+  },
   billHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -159,6 +243,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 4,
+  },
+  compactHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  deleteActionWrap: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteAction: {
+    backgroundColor: '#E5484D',
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    height: '100%',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minWidth: 72,
+  },
+  deleteActionText: {
+    color: colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   personName: {
     color: '#F1F2F8',

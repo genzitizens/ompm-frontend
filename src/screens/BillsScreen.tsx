@@ -8,7 +8,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 import { BillEntry, PersonShare } from '../types/bill';
 import { getBiometricAvailability } from '../utils/biometrics';
@@ -25,9 +24,10 @@ type BillsScreenProps = {
 };
 
 function BillsScreen({ onLogout }: BillsScreenProps) {
-  const safeAreaInsets = useSafeAreaInsets();
   const [billTitle, setBillTitle] = useState('');
   const [billAmount, setBillAmount] = useState('');
+  const [myName, setMyName] = useState('You');
+  const [myShare, setMyShare] = useState('');
   const [personName, setPersonName] = useState('');
   const [personContact, setPersonContact] = useState('');
   const [personShare, setPersonShare] = useState('');
@@ -40,6 +40,8 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricChecked, setBiometricChecked] = useState(false);
+
+  const isValidSingaporeMobile = (value: string) => /^[89]\d{7}$/.test(value);
 
   useEffect(() => {
     const hydrateBills = async () => {
@@ -112,9 +114,15 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
     }
   };
 
+  const numericMyShare = Number(myShare);
+  const myShareValue =
+    splitMode === 'specific' && !Number.isNaN(numericMyShare)
+      ? numericMyShare
+      : 0;
+
   const totalShares = useMemo(() => {
-    return people.reduce((sum, person) => sum + person.share, 0);
-  }, [people]);
+    return people.reduce((sum, person) => sum + person.share, 0) + myShareValue;
+  }, [people, myShareValue]);
 
   const buildEvenShares = (amount: number, list: PersonShare[]) => {
     const totalCents = Math.round(amount * 100);
@@ -127,12 +135,30 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
   };
 
   const handleAddPerson = () => {
+    const trimmedMyName = myName.trim();
     const trimmedName = personName.trim();
-    const trimmedContact = personContact.trim();
+    const trimmedContact = personContact.replace(/\D/g, '');
     const numericShare = Number(personShare);
+
+    if (!trimmedMyName) {
+      setError('Enter your name before adding people.');
+      return;
+    }
+
+    if (splitMode === 'specific') {
+      if (Number.isNaN(numericMyShare) || numericMyShare <= 0) {
+        setError('Enter your share before adding friends.');
+        return;
+      }
+    }
 
     if (!trimmedName || !trimmedContact) {
       setError('Enter a name and contact number.');
+      return;
+    }
+
+    if (!isValidSingaporeMobile(trimmedContact)) {
+      setError('Contact number must be 8 digits and start with 8 or 9.');
       return;
     }
 
@@ -162,8 +188,14 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
   };
 
   const handleAddBill = () => {
+    const trimmedMyName = myName.trim();
     const trimmedTitle = billTitle.trim();
     const numericAmount = Number(billAmount);
+
+    if (!trimmedMyName) {
+      setError('Enter your name to include yourself on the bill.');
+      return;
+    }
 
     if (!trimmedTitle || Number.isNaN(numericAmount) || numericAmount <= 0) {
       setError('Enter a bill title and a valid amount.');
@@ -176,6 +208,10 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
     }
 
     if (splitMode === 'specific') {
+      if (Number.isNaN(numericMyShare) || numericMyShare <= 0) {
+        setError('Enter your share before saving the bill.');
+        return;
+      }
       if (totalShares <= 0) {
         setError('Enter share amounts for each person.');
         return;
@@ -187,10 +223,17 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
     }
 
     const createdAt = nowIsoString();
+    const selfEntry: PersonShare = {
+      id: `me-${Date.now()}`,
+      name: trimmedMyName,
+      contact: 'You',
+      share: splitMode === 'specific' ? numericMyShare : 0,
+    };
+    const combinedPeople = [selfEntry, ...people];
     const finalPeople =
       splitMode === 'even'
-        ? buildEvenShares(numericAmount, people)
-        : people;
+        ? buildEvenShares(numericAmount, combinedPeople)
+        : combinedPeople;
     setBills(prev => [
       {
         id: `${Date.now()}-${prev.length}`,
@@ -206,14 +249,12 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
     setBillAmount('');
     setPeople([]);
     setPhotoNote('');
+    setMyShare('');
     setError(null);
   };
 
   return (
     <View style={[styles.container, styles.billsContainer]}>
-      <View
-        style={[styles.backgroundAccent, { top: safeAreaInsets.top + 16 }]}
-      />
       <View style={styles.headerRow}>
         <View>
           <Text style={styles.kicker}>Owe Money Pay Money</Text>
@@ -264,7 +305,30 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
             </Pressable>
           </View>
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Name</Text>
+            <Text style={styles.label}>Your name</Text>
+            <TextInput
+              placeholder="You"
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+              value={myName}
+              onChangeText={setMyName}
+            />
+          </View>
+          {splitMode === 'specific' ? (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Your share</Text>
+              <TextInput
+                placeholder="40.00"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="decimal-pad"
+                style={styles.input}
+                value={myShare}
+                onChangeText={setMyShare}
+              />
+            </View>
+          ) : null}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Friend name</Text>
             <TextInput
               placeholder="Alex Johnson"
               placeholderTextColor={colors.textMuted}
@@ -274,24 +338,25 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
             />
           </View>
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Contact number</Text>
+            <Text style={styles.label}>Friend contact number</Text>
             <TextInput
-              placeholder="+1 555 0123"
+              placeholder="81234567"
               placeholderTextColor={colors.textMuted}
-              keyboardType="phone-pad"
+              keyboardType="number-pad"
               style={styles.input}
               value={personContact}
-              onChangeText={setPersonContact}
+              maxLength={8}
+              onChangeText={text => setPersonContact(text.replace(/\D/g, ''))}
             />
           </View>
           {splitMode === 'specific' ? (
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Share amount</Text>
-              <TextInput
-                placeholder="40.00"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="decimal-pad"
-                style={styles.input}
+            <Text style={styles.label}>Friend share amount</Text>
+            <TextInput
+              placeholder="40.00"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="decimal-pad"
+              style={styles.input}
                 value={personShare}
                 onChangeText={setPersonShare}
               />
@@ -300,8 +365,23 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
           <Pressable style={styles.ghostButton} onPress={handleAddPerson}>
             <Text style={styles.ghostButtonText}>Add person</Text>
           </Pressable>
-          {people.length > 0 ? (
+          {people.length > 0 || myName.trim() ? (
             <View style={styles.peopleList}>
+              {myName.trim() ? (
+                <View style={styles.personRow}>
+                  <View>
+                    <Text style={styles.personName}>{myName.trim()}</Text>
+                    <Text style={styles.personMeta}>You</Text>
+                  </View>
+                  <Text style={styles.personShare}>
+                    {splitMode === 'specific'
+                      ? myShare
+                        ? `$${myShareValue.toFixed(2)}`
+                        : '$0.00'
+                      : 'Even split'}
+                  </Text>
+                </View>
+              ) : null}
               {people.map(person => (
                 <View key={person.id} style={styles.personRow}>
                   <View>
@@ -405,15 +485,6 @@ const styles = StyleSheet.create({
   },
   billsContainer: {
     justifyContent: 'flex-start',
-  },
-  backgroundAccent: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    height: 120,
-    borderRadius: 24,
-    backgroundColor: '#1C1D24',
-    opacity: 0.9,
   },
   card: {
     backgroundColor: colors.card,

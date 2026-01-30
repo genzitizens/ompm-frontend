@@ -8,7 +8,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 import {
   getBiometricAvailability,
@@ -21,9 +20,9 @@ type LoginScreenProps = {
 };
 
 function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
-  const safeAreaInsets = useSafeAreaInsets();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -87,21 +86,14 @@ function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       behavior={Platform.select({ ios: 'padding', android: undefined })}
       style={styles.container}
     >
-      <View
-        style={[
-          styles.backgroundAccent,
-          { top: safeAreaInsets.top + 16 },
-        ]}
-      />
       <View style={styles.card}>
         <Text style={styles.kicker}>Owe Money Pay Money</Text>
         <Text style={styles.title}>Log in</Text>
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Username</Text>
           <TextInput
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="admin"
+            placeholder="username"
             placeholderTextColor={colors.textMuted}
             style={styles.input}
             value={username}
@@ -110,16 +102,29 @@ function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           />
         </View>
         <View style={styles.fieldGroup}>
-          <TextInput
-            autoCapitalize="none"
-            placeholder="password"
-            placeholderTextColor={colors.textMuted}
-            secureTextEntry
-            style={styles.input}
-            value={password}
-            onChangeText={setPassword}
-            returnKeyType="done"
-          />
+          <View style={styles.inputRow}>
+            <TextInput
+              autoCapitalize="none"
+              placeholder="password"
+              placeholderTextColor={colors.textMuted}
+              secureTextEntry={!showPassword}
+              style={[styles.input, styles.inputWithAction]}
+              value={password}
+              onChangeText={setPassword}
+              returnKeyType="done"
+            />
+            <Pressable
+              style={styles.showToggle}
+              onPress={() => setShowPassword(prev => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              accessibilityHint="Toggles password visibility"
+            >
+              <Text style={styles.showToggleText}>
+                {showPassword ? 'Hide' : 'Show'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
         {message ? <Text style={styles.message}>{message}</Text> : null}
         <Pressable style={styles.button} onPress={handleLogin}>
@@ -150,15 +155,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 32,
     justifyContent: 'center',
-  },
-  backgroundAccent: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    height: 120,
-    borderRadius: 24,
-    backgroundColor: '#1C1D24',
-    opacity: 0.9,
   },
   card: {
     backgroundColor: colors.card,
@@ -204,6 +200,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.input,
+    borderRadius: 14,
+  },
+  inputWithAction: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    borderRadius: 14,
+  },
+  showToggle: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  showToggleText: {
+    color: colors.accentSoft,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   message: {
     color: colors.warning,
