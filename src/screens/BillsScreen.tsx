@@ -3,27 +3,16 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { colors } from '../theme/colors';
 import { BillEntry, PersonShare } from '../types/bill';
-import { getBiometricAvailability } from '../utils/biometrics';
 import { nowIsoString } from '../utils/date';
-import {
-  loadBiometricEnabled,
-  loadBills,
-  saveBiometricEnabled,
-  saveBills,
-} from '../utils/storage';
+import { loadBills, saveBills } from '../utils/storage';
 
-type BillsScreenProps = {
-  onLogout: () => void;
-};
-
-function BillsScreen({ onLogout }: BillsScreenProps) {
+function BillsScreen() {
   const [billTitle, setBillTitle] = useState('');
   const [billAmount, setBillAmount] = useState('');
   const [myName, setMyName] = useState('You');
@@ -37,9 +26,6 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
   const [bills, setBills] = useState<BillEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [hasHydrated, setHasHydrated] = useState(false);
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
-  const [biometricAvailable, setBiometricAvailable] = useState(false);
-  const [biometricChecked, setBiometricChecked] = useState(false);
 
   const isValidSingaporeMobile = (value: string) => /^[89]\d{7}$/.test(value);
 
@@ -58,35 +44,6 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const hydrateBiometrics = async () => {
-      try {
-        const [enabled, availability] = await Promise.all([
-          loadBiometricEnabled(),
-          getBiometricAvailability(),
-        ]);
-        if (!isMounted) {
-          return;
-        }
-        setBiometricEnabled(enabled);
-        setBiometricAvailable(availability.available);
-      } catch {
-        if (isMounted) {
-          setBiometricAvailable(false);
-        }
-      } finally {
-        if (isMounted) {
-          setBiometricChecked(true);
-        }
-      }
-    };
-    hydrateBiometrics();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
     if (!hasHydrated) {
       return;
     }
@@ -99,20 +56,6 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
     };
     persist();
   }, [bills, hasHydrated]);
-
-  const handleToggleBiometrics = async (enabled: boolean) => {
-    if (enabled && !biometricAvailable) {
-      setError('Biometrics are not available on this device.');
-      return;
-    }
-    setBiometricEnabled(enabled);
-    try {
-      await saveBiometricEnabled(enabled);
-      setError(null);
-    } catch {
-      setError('Unable to update biometric settings.');
-    }
-  };
 
   const numericMyShare = Number(myShare);
   const myShareValue =
@@ -184,7 +127,9 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
 
   const handleTakePhoto = () => {
     const capturedAt = new Date();
-    setPhotoNote(`Bill photo saved to device (${capturedAt.toLocaleString()}).`);
+    setPhotoNote(
+      `Bill photo saved to device (${capturedAt.toLocaleString()}).`,
+    );
   };
 
   const handleAddBill = () => {
@@ -260,9 +205,6 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
           <Text style={styles.kicker}>Owe Money Pay Money</Text>
           <Text style={styles.title}>Split a bill</Text>
         </View>
-        <Pressable style={styles.secondaryButton} onPress={onLogout}>
-          <Text style={styles.secondaryButtonText}>Log out</Text>
-        </Pressable>
       </View>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -351,12 +293,12 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
           </View>
           {splitMode === 'specific' ? (
             <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Friend share amount</Text>
-            <TextInput
-              placeholder="40.00"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-              style={styles.input}
+              <Text style={styles.label}>Friend share amount</Text>
+              <TextInput
+                placeholder="40.00"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="decimal-pad"
+                style={styles.input}
                 value={personShare}
                 onChangeText={setPersonShare}
               />
@@ -438,37 +380,13 @@ function BillsScreen({ onLogout }: BillsScreenProps) {
             <Pressable style={styles.ghostButton} onPress={handleTakePhoto}>
               <Text style={styles.ghostButtonText}>Take photo</Text>
             </Pressable>
-            {photoNote ? <Text style={styles.photoNote}>{photoNote}</Text> : null}
+            {photoNote ? (
+              <Text style={styles.photoNote}>{photoNote}</Text>
+            ) : null}
           </View>
           <Pressable style={styles.button} onPress={handleAddBill}>
             <Text style={styles.buttonText}>Save bill</Text>
           </Pressable>
-        </View>
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Security</Text>
-          <Text style={styles.helperText}>
-            Enable biometric login for faster access on supported devices.
-          </Text>
-          <View style={styles.settingRow}>
-            <View style={styles.settingText}>
-              <Text style={styles.label}>Use biometrics</Text>
-              <Text style={styles.settingHint}>
-                Use Face ID, Touch ID, or fingerprint.
-              </Text>
-            </View>
-            <Switch
-              value={biometricEnabled}
-              onValueChange={handleToggleBiometrics}
-              disabled={!biometricAvailable && biometricChecked}
-              thumbColor={biometricEnabled ? colors.accent : '#4B4E59'}
-              trackColor={{ false: '#2B2D35', true: '#2E3A35' }}
-            />
-          </View>
-          {biometricChecked && !biometricAvailable ? (
-            <Text style={styles.settingWarning}>
-              Biometrics are not available on this device.
-            </Text>
-          ) : null}
         </View>
       </ScrollView>
     </View>
@@ -525,11 +443,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 14,
   },
-  helperText: {
-    color: colors.textTertiary,
-    fontSize: 13,
-    marginBottom: 12,
-  },
   splitModeRow: {
     flexDirection: 'row',
     backgroundColor: colors.cardAlt,
@@ -555,30 +468,11 @@ const styles = StyleSheet.create({
   splitModeTextActive: {
     color: '#FFFFFF',
   },
-  settingRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 16,
-  },
-  settingText: {
-    flex: 1,
-  },
-  settingHint: {
-    color: colors.textMuted,
-    fontSize: 12,
-    marginTop: 4,
-  },
-  settingWarning: {
-    color: colors.warning,
-    fontSize: 12,
-    marginTop: 10,
-  },
   fieldGroup: {
     marginBottom: 18,
   },
   label: {
-    color: '#D6D8E0',
+    color: colors.textSecondary,
     fontSize: 13,
     marginBottom: 8,
   },
@@ -603,22 +497,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
   },
-  secondaryButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#2B2D35',
-  },
-  secondaryButtonText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  sectionDivider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: 18,
-  },
   peopleList: {
     backgroundColor: colors.cardAlt,
     borderRadius: 16,
@@ -632,7 +510,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   personName: {
-    color: '#F1F2F8',
+    color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -654,7 +532,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   totalLabel: {
-    color: '#AAB0C2',
+    color: colors.textTertiary,
     fontSize: 13,
   },
   totalAmount: {
@@ -663,7 +541,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   photoNote: {
-    color: '#AAB0C2',
+    color: colors.textTertiary,
     fontSize: 12,
     marginBottom: 12,
   },

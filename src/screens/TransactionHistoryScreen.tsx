@@ -1,5 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,7 +19,9 @@ function TransactionHistoryScreen() {
   const safeAreaInsets = useSafeAreaInsets();
   const [bills, setBills] = useState<BillEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [expandedBills, setExpandedBills] = useState<Set<string>>(() => new Set());
+  const [expandedBills, setExpandedBills] = useState<Set<string>>(
+    () => new Set(),
+  );
   const compactRowHeight = 88;
 
   const toggleExpanded = useCallback((billId: string) => {
@@ -37,11 +46,9 @@ function TransactionHistoryScreen() {
     }
   }, []);
 
-  const confirmDeleteBill = useCallback((bill: BillEntry) => {
-    Alert.alert(
-      'Delete bill?',
-      `Delete "${bill.title}" from your history?`,
-      [
+  const confirmDeleteBill = useCallback(
+    (bill: BillEntry) => {
+      Alert.alert('Delete bill?', `Delete "${bill.title}" from your history?`, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
@@ -57,9 +64,10 @@ function TransactionHistoryScreen() {
             }
           },
         },
-      ],
-    );
-  }, [bills]);
+      ]);
+    },
+    [bills],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -87,69 +95,76 @@ function TransactionHistoryScreen() {
             bills.map(bill => {
               const isExpanded = expandedBills.has(bill.id);
               return (
-              <Swipeable
-                key={bill.id}
-                renderRightActions={() => (
-                  <View style={[styles.deleteActionWrap, { height: compactRowHeight }]}>
-                    <Pressable
-                      style={styles.deleteAction}
-                      onPress={() => confirmDeleteBill(bill)}
+                <Swipeable
+                  key={bill.id}
+                  renderRightActions={() => (
+                    <View
+                      style={[
+                        styles.deleteActionWrap,
+                        { height: compactRowHeight },
+                      ]}
                     >
-                      <Text style={styles.deleteActionText}>Delete</Text>
-                    </Pressable>
-                  </View>
-                )}
-                rightThreshold={48}
-                friction={2}
-                onSwipeableWillOpen={() => {
-                  setExpandedBills(prev => {
-                    if (!prev.has(bill.id)) {
-                      return prev;
-                    }
-                    const next = new Set(prev);
-                    next.delete(bill.id);
-                    return next;
-                  });
-                }}
-              >
-                <Pressable
-                  style={[
-                    styles.billCard,
-                    !isExpanded ? { minHeight: compactRowHeight } : null,
-                    isExpanded ? styles.billCardExpanded : null,
-                  ]}
-                  onPress={() => toggleExpanded(bill.id)}
+                      <Pressable
+                        style={styles.deleteAction}
+                        onPress={() => confirmDeleteBill(bill)}
+                      >
+                        <Text style={styles.deleteActionText}>Delete</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                  rightThreshold={48}
+                  friction={2}
+                  onSwipeableWillOpen={() => {
+                    setExpandedBills(prev => {
+                      if (!prev.has(bill.id)) {
+                        return prev;
+                      }
+                      const next = new Set(prev);
+                      next.delete(bill.id);
+                      return next;
+                    });
+                  }}
                 >
-                  <View style={styles.billHeader}>
-                    <View>
-                      <Text style={styles.billTitle}>{bill.title}</Text>
-                      <Text style={styles.billDate}>
-                        {formatDateTime(bill.createdAt)}
+                  <Pressable
+                    style={[
+                      styles.billCard,
+                      !isExpanded ? { minHeight: compactRowHeight } : null,
+                      isExpanded ? styles.billCardExpanded : null,
+                    ]}
+                    onPress={() => toggleExpanded(bill.id)}
+                  >
+                    <View style={styles.billHeader}>
+                      <View>
+                        <Text style={styles.billTitle}>{bill.title}</Text>
+                        <Text style={styles.billDate}>
+                          {formatDateTime(bill.createdAt)}
+                        </Text>
+                      </View>
+                      <Text style={styles.billAmount}>
+                        ${bill.amount.toFixed(2)}
                       </Text>
                     </View>
-                    <Text style={styles.billAmount}>
-                      ${bill.amount.toFixed(2)}
-                    </Text>
-                  </View>
-                  {isExpanded ? (
-                    <>
-                      <Text style={styles.photoNote}>{bill.photoNote}</Text>
-                      {bill.people.map(person => (
-                        <View key={person.id} style={styles.billPersonRow}>
-                          <Text style={styles.personName}>{person.name}</Text>
-                          <Text style={styles.personShare}>
-                            ${person.share.toFixed(2)}
-                          </Text>
-                        </View>
-                      ))}
-                    </>
-                  ) : (
-                    <Text style={styles.compactHint}>Tap to expand details</Text>
-                  )}
-                </Pressable>
-              </Swipeable>
-            );
-          })
+                    {isExpanded ? (
+                      <>
+                        <Text style={styles.photoNote}>{bill.photoNote}</Text>
+                        {bill.people.map(person => (
+                          <View key={person.id} style={styles.billPersonRow}>
+                            <Text style={styles.personName}>{person.name}</Text>
+                            <Text style={styles.personShare}>
+                              ${person.share.toFixed(2)}
+                            </Text>
+                          </View>
+                        ))}
+                      </>
+                    ) : (
+                      <Text style={styles.compactHint}>
+                        Tap to expand details
+                      </Text>
+                    )}
+                  </Pressable>
+                </Swipeable>
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -234,7 +249,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   photoNote: {
-    color: '#AAB0C2',
+    color: colors.textTertiary,
     fontSize: 12,
     marginBottom: 12,
   },
@@ -271,7 +286,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   personName: {
-    color: '#F1F2F8',
+    color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '600',
   },

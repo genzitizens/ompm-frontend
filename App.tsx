@@ -1,10 +1,3 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
-
 import React, { useState } from 'react';
 import { StatusBar, useColorScheme } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
@@ -39,7 +32,7 @@ function App() {
             }}
           >
             <Drawer.Screen name="Split a bill">
-              {() => <BillsScreen onLogout={() => setIsLoggedIn(false)} />}
+              {() => <BillsScreen />}
             </Drawer.Screen>
             <Drawer.Screen name="Transaction History">
               {() => <TransactionHistoryScreen />}
@@ -55,6 +48,5 @@ function App() {
     </SafeAreaProvider>
   );
 }
-
 
 export default App;

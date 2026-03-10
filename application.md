@@ -7,7 +7,8 @@
 - Include Current Date & Time of when the Bill was created 
 
 #### Run metro
-  npx react-native start
+    npx react-native start
+
 #### Run Emulator
   npx react-native run-android
 

@@ -9,10 +9,7 @@ import {
   View,
 } from 'react-native';
 import { colors } from '../theme/colors';
-import {
-  getBiometricAvailability,
-  promptBiometric,
-} from '../utils/biometrics';
+import { getBiometricAvailability, promptBiometric } from '../utils/biometrics';
 import { loadBiometricEnabled } from '../utils/storage';
 
 type LoginScreenProps = {
@@ -69,7 +66,9 @@ function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const handleBiometricLogin = async () => {
     setMessage(null);
     try {
-      const { success } = await promptBiometric('Log in to Owe Money Pay Money');
+      const { success } = await promptBiometric(
+        'Log in to Owe Money Pay Money',
+      );
       if (success) {
         setMessage('Biometric authentication successful.');
         onLoginSuccess();
@@ -117,7 +116,9 @@ function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               style={styles.showToggle}
               onPress={() => setShowPassword(prev => !prev)}
               accessibilityRole="button"
-              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              accessibilityLabel={
+                showPassword ? 'Hide password' : 'Show password'
+              }
               accessibilityHint="Toggles password visibility"
             >
               <Text style={styles.showToggleText}>
@@ -131,10 +132,7 @@ function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           <Text style={styles.buttonText}>Sign in</Text>
         </Pressable>
         {biometricEnabled && biometricAvailable ? (
-          <Pressable
-            style={styles.ghostButton}
-            onPress={handleBiometricLogin}
-          >
+          <Pressable style={styles.ghostButton} onPress={handleBiometricLogin}>
             <Text style={styles.ghostButtonText}>Use biometrics</Text>
           </Pressable>
         ) : null}
@@ -180,18 +178,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 6,
   },
-  subtitle: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    marginBottom: 24,
-  },
   fieldGroup: {
     marginBottom: 18,
-  },
-  label: {
-    color: '#D6D8E0',
-    fontSize: 13,
-    marginBottom: 8,
   },
   input: {
     backgroundColor: colors.input,
@@ -257,12 +245,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
-  },
-  footer: {
-    textAlign: 'center',
-    color: '#6C7184',
-    fontSize: 12,
-    marginTop: 24,
   },
 });
 
